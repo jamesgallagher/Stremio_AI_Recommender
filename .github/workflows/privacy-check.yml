@@ -1,0 +1,28 @@
+name: privacy-check
+
+# Rejects pushes and pull requests that add private details (family names, home domain,
+# LAN addresses, personal emails). The terms live in the encrypted PRIVACY_TERMS secret.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check new commits for private details
+        env:
+          PRIVACY_TERMS: ${{ secrets.PRIVACY_TERMS }}
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          AFTER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          ALLOW_MISSING_TERMS: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '1' || '0' }}
+        run: python3 .github/privacy-check.py
